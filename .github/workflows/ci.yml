@@ -1,0 +1,86 @@
+# Checks every push and pull request. Make every job a required check on protected branches.
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.14"
+
+jobs:
+  lint:
+    name: Lint (ruff)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install "$(grep '^ruff==' requirements-dev.txt)"
+      - run: ruff check --output-format github .
+
+  dependency-audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install "$(grep '^pip-audit==' requirements-dev.txt)"
+      - run: pip-audit --requirement requirements.txt --progress-spinner off
+
+  test:
+    name: Tests (PostgreSQL, row-level security, migrations)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: cms_owner
+          POSTGRES_PASSWORD: ci-owner-password
+          POSTGRES_DB: cms
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U cms_owner -d cms"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGPASSWORD: ci-owner-password
+      TEST_MIGRATION_DATABASE_URL: postgresql+psycopg://cms_owner:ci-owner-password@127.0.0.1:5432/cms_test
+      TEST_DATABASE_URL: postgresql+psycopg://cms_app:ci-app-password@127.0.0.1:5432/cms_test
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - name: Create the app role and the test database (same script as docker compose)
+        run: |
+          sudo apt-get install -y -q postgresql-client >/dev/null
+          export PGHOST=127.0.0.1 POSTGRES_USER=cms_owner POSTGRES_DB=cms CMS_APP_PASSWORD=ci-app-password
+          sh docker/postgres/init/01-roles.sh
+      - run: pip install -r requirements-dev.txt
+      - run: python -m pytest -q -p no:cacheprovider
+
+  docker-image:
+    name: Docker image builds
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build --tag vividnexus-cms-api:ci .

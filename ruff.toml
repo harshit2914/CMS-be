@@ -1,0 +1,7 @@
+# Lint rules checked in CI. Same base as ADPI-be: ruff's default set plus S608 (SQL built from strings).
+target-version = "py314"
+line-length = 120
+extend-exclude = ["venv", ".venv"]
+
+[lint]
+select = ["E4", "E7", "E9", "F", "S608"]

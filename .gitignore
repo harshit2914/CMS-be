@@ -1,0 +1,10 @@
+.env
+venv/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+# Local signing and encryption keys (scripts/dev_keys.py). Never commit a private key.
+.keys-dev/
+*.pem
+.ruff_cache/

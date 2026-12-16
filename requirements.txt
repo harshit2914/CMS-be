@@ -1,0 +1,15 @@
+fastapi==0.163.1
+uvicorn==0.54.0
+sqlalchemy==2.1.9
+# Database migrations (ADR-002)
+alembic==1.20.1
+pydantic==2.14.3
+psycopg[binary]==3.2.12
+PyJWT==2.15.1
+# Ed25519 license signing, Fernet for 2FA secrets at rest
+cryptography==50.0.2
+argon2-cffi==25.1.0
+# TOTP codes for the second sign-in step (ADR-003)
+pyotp==2.12.4
+slowapi==0.1.10
+python-dotenv==1.2.4

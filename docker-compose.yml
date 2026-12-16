@@ -1,0 +1,57 @@
+# Local development: PostgreSQL, a one-off migration run, and the API with reload.
+name: vnx-cms
+#   cp .env.example .env   (fill the secrets)
+#   python scripts/dev_keys.py
+#   docker compose up -d
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: vnx-cms-db
+    environment:
+      POSTGRES_USER: cms_owner                     # owns the schema; used only by migrations
+      POSTGRES_PASSWORD: ${CMS_OWNER_PASSWORD:?set CMS_OWNER_PASSWORD in .env}
+      POSTGRES_DB: cms
+      CMS_APP_PASSWORD: ${CMS_APP_PASSWORD:?set CMS_APP_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:${CMS_DB_HOST_PORT:-5442}:5432"
+    volumes:
+      - vnx-cms-db:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cms_owner -d cms"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  migrate:
+    build: .
+    container_name: vnx-cms-migrate
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      MIGRATION_DATABASE_URL: postgresql+psycopg://cms_owner:${CMS_OWNER_PASSWORD}@db:5432/cms
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    build: .
+    container_name: vnx-cms-api
+    command: ["uvicorn", "app.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8100", "--reload"]
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://cms_app:${CMS_APP_PASSWORD}@db:5432/cms
+      LICENSE_SIGNING_KEY_FILE: /run/keys/license_signing_key.pem
+      FEED_ROOT_KEY_FILE: /run/keys/feed_root_key
+      AUTH_COOKIE_SECURE: "false"
+      API_DOCS_ENABLED: "true"
+    ports:
+      - "127.0.0.1:8100:8100"
+    volumes:
+      - ./app:/app/app
+      - ./.keys-dev:/run/keys:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  vnx-cms-db:
