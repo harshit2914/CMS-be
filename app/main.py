@@ -4,8 +4,9 @@ import logging
 from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.config import Settings, load_settings
+from app.config import KEY_BACKEND_OPENBAO, Settings, load_settings
 from app.core.errors import register_error_handlers
+from app.core.openbao import OpenBaoClient
 from app.core.rate_limit import limiter, register_rate_limit
 from app.core.responses import ok
 from app.core.security import signed_in_user
@@ -17,9 +18,9 @@ from app.modules.auth.totp import SecretBox
 from app.modules.customers import routes as customer_routes
 from app.modules.feeds import agent_routes
 from app.modules.feeds import routes as feed_routes
-from app.modules.feeds.vault import load_root_key
+from app.modules.feeds.vault import OpenBaoRootKey, RootKey, load_root_key
 from app.modules.licenses import routes as license_routes
-from app.modules.licenses.signer import load_signer
+from app.modules.licenses.signer import LicenseSigner, OpenBaoSigner, load_signer
 from app.modules.roles import routes as role_routes
 from app.modules.staff import routes as staff_routes
 
@@ -46,6 +47,14 @@ def _configure_logging() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 
 
+def load_keys(settings: Settings) -> tuple[LicenseSigner | None, RootKey | None]:
+    """The license signer and the feed root key, from files or from OpenBao (ADR-008)."""
+    if settings.key_backend == KEY_BACKEND_OPENBAO:
+        client = OpenBaoClient(settings.openbao_addr, settings.openbao_role_id, settings.openbao_secret_id_file)
+        return OpenBaoSigner(client), OpenBaoRootKey(client)
+    return load_signer(settings.license_signing_key_path), load_root_key(settings.feed_root_key_path)
+
+
 def create_app(settings: Settings | None = None, seed: bool = True) -> FastAPI:
     settings = settings or load_settings()
     _configure_logging()
@@ -60,8 +69,7 @@ def create_app(settings: Settings | None = None, seed: bool = True) -> FastAPI:
                   redoc_url="/redoc" if docs else None, openapi_url="/openapi.json" if docs else None)
     app.state.settings, app.state.session_factory = settings, factory
     app.state.secret_box = SecretBox(settings.totp_encryption_key)
-    app.state.license_signer = load_signer(settings.license_signing_key_path)
-    app.state.feed_root_key = load_root_key(settings.feed_root_key_path)
+    app.state.license_signer, app.state.feed_root_key = load_keys(settings)
     limiter.enabled = settings.rate_limit_enabled
     register_error_handlers(app)
     register_rate_limit(app)

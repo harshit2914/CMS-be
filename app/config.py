@@ -5,6 +5,9 @@ from pathlib import Path
 
 MIN_JWT_SECRET_BYTES = 32                   # HS256 needs a key at least as long as its output
 DEFAULT_ALLOWED_ORIGINS = ("http://localhost:3100", "http://127.0.0.1:3100")
+KEY_BACKEND_FILE = "file"
+KEY_BACKEND_OPENBAO = "openbao"
+KEY_BACKENDS = (KEY_BACKEND_FILE, KEY_BACKEND_OPENBAO)
 
 
 @dataclass(frozen=True)
@@ -20,6 +23,12 @@ class Settings:
     # Root key that wraps every customer's feed key (ADR-005): 32 random bytes, base64, in a file. Part 6 moves it into
     # OpenBao. Missing: issuing a license and opening feeds answer 503; receiving still works (stored unopened).
     feed_root_key_path: Path | None = None
+    # Where the two keys above live (ADR-008): `file` (the paths above) or `openbao` (Transit keys; the paths are
+    # then not used). `openbao` needs the address, the API's AppRole role_id and a file holding its secret_id.
+    key_backend: str = "file"
+    openbao_addr: str | None = None
+    openbao_role_id: str | None = None
+    openbao_secret_id_file: Path | None = None
     jwt_algorithm: str = "HS256"
     access_token_minutes: int = 15
     auth_session_days: int = 1                     # staff sign in again every day
@@ -45,12 +54,25 @@ def load_settings() -> Settings:
         raise RuntimeError(f"JWT_SECRET must be at least {MIN_JWT_SECRET_BYTES} bytes.")
     key_file = os.getenv("LICENSE_SIGNING_KEY_FILE")
     root_file = os.getenv("FEED_ROOT_KEY_FILE")
+    key_backend = os.getenv("KEY_BACKEND", KEY_BACKEND_FILE).strip().lower()
+    if key_backend not in KEY_BACKENDS:
+        raise RuntimeError(f"KEY_BACKEND must be one of: {', '.join(KEY_BACKENDS)}.")
+    secret_id_file = os.getenv("OPENBAO_SECRET_ID_FILE")
+    if key_backend == KEY_BACKEND_OPENBAO:
+        _required("OPENBAO_ADDR")
+        _required("OPENBAO_ROLE_ID")
+        if not secret_id_file or not Path(secret_id_file).is_file():
+            raise RuntimeError("OPENBAO_SECRET_ID_FILE must point to the file holding the API's secret_id.")
     return Settings(
         database_url=_required("DATABASE_URL"),
         jwt_secret=secret,
         totp_encryption_key=_required("TOTP_ENCRYPTION_KEY"),
         license_signing_key_path=Path(key_file) if key_file else None,
         feed_root_key_path=Path(root_file) if root_file else None,
+        key_backend=key_backend,
+        openbao_addr=os.getenv("OPENBAO_ADDR") or None,
+        openbao_role_id=os.getenv("OPENBAO_ROLE_ID") or None,
+        openbao_secret_id_file=Path(secret_id_file) if secret_id_file else None,
         access_token_minutes=_positive_int("ACCESS_TOKEN_MINUTES", 15),
         auth_session_days=_positive_int("AUTH_SESSION_DAYS", 1),
         auth_cookie_secure=_flag("AUTH_COOKIE_SECURE", True),

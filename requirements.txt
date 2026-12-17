@@ -13,3 +13,5 @@ argon2-cffi==25.1.0
 pyotp==2.12.4
 slowapi==0.1.10
 python-dotenv==1.2.4
+# OpenBao Transit calls (ADR-008); also the test client's transport
+httpx==0.28.1

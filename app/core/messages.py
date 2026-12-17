@@ -52,6 +52,7 @@ class Messages:
     LICENSE_NOT_FOUND = "License not found"
     SIGNING_KEY = "License signing key"
     SIGNING_KEY_MISSING = "The license signing key is not set up on this server. Ask the CMS operator."
+    KEY_STORE_UNAVAILABLE = "The key store is sealed or not reachable. Ask the CMS operator to unseal it."
     LICENSE_CUSTOMER_SUSPENDED = "This customer is suspended. Reactivate it before issuing a license."
     ENROLLMENT_CUSTOMER_SUSPENDED = "This customer is suspended. Reactivate it before making an enrollment code."
     FEED_CUSTOMER_SUSPENDED = "Feed refused: this customer is suspended at VividNexus."

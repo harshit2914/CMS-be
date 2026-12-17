@@ -42,6 +42,9 @@ services:
       DATABASE_URL: postgresql+psycopg://cms_app:${CMS_APP_PASSWORD}@db:5432/cms
       LICENSE_SIGNING_KEY_FILE: /run/keys/license_signing_key.pem
       FEED_ROOT_KEY_FILE: /run/keys/feed_root_key
+      # Used only with KEY_BACKEND=openbao in .env (ADR-008, docs/OPENBAO.md)
+      OPENBAO_ADDR: http://openbao:8200
+      OPENBAO_SECRET_ID_FILE: /run/keys/openbao_secret_id
       AUTH_COOKIE_SECURE: "false"
       API_DOCS_ENABLED: "true"
     ports:
@@ -53,5 +56,21 @@ services:
       migrate:
         condition: service_completed_successfully
 
+  # Key store for the license signing key and the feed root key (ADR-008). Starts sealed; set up and unseal by hand
+  # (docs/OPENBAO.md). No published port: only containers on this network reach it.
+  openbao:
+    image: openbao/openbao:2.7.2
+    container_name: vnx-cms-openbao
+    command: ["server"]
+    environment:
+      BAO_ADDR: http://127.0.0.1:8200            # for `docker exec ... bao` commands inside the container
+    volumes:
+      - ./docker/openbao/config.hcl:/openbao/config/config.hcl:ro
+      - ./docker/openbao/cms-api-policy.hcl:/openbao/policies/cms-api.hcl:ro
+      - vnx-cms-openbao-data:/openbao/file
+      - vnx-cms-openbao-logs:/openbao/logs
+
 volumes:
   vnx-cms-db:
+  vnx-cms-openbao-data:
+  vnx-cms-openbao-logs:

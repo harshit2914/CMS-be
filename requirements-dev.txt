@@ -1,6 +1,5 @@
 # Tools for development and CI only; never installed in the image.
 -r requirements.txt
 pytest==9.2.0
-httpx==0.28.1
 ruff==0.17.6
 pip-audit==2.10.1

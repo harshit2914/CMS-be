@@ -48,6 +48,8 @@ DATABASE_URL=postgresql+psycopg://cms_app:...@127.0.0.1:5442/cms LICENSE_SIGNING
 | `TOTP_ENCRYPTION_KEY` | Fernet key encrypting authenticator secrets (required) | none |
 | `LICENSE_SIGNING_KEY_FILE` | Ed25519 private key that signs licenses; unset: issuing answers 503 | none |
 | `FEED_ROOT_KEY_FILE` | 32-byte root key (base64) that wraps every customer's feed key; unset: licenses, codes and opening feeds answer 503 | none |
+| `KEY_BACKEND` | Where those two keys live: `file` (the two files above) or `openbao` (OpenBao Transit, [ADR-008](docs/adr/008-keys-in-openbao.md), [setup](docs/OPENBAO.md)) | `file` |
+| `OPENBAO_ADDR` / `OPENBAO_ROLE_ID` / `OPENBAO_SECRET_ID_FILE` | OpenBao address and the API's AppRole; required with `KEY_BACKEND=openbao` (compose sets the address and file) | none |
 | `CORS_ORIGINS` | Web app origins (CORS and CSRF check), comma separated | `http://localhost:3100,http://127.0.0.1:3100` |
 | `ACCESS_TOKEN_MINUTES` / `AUTH_SESSION_DAYS` | Access token life / sign-in life | `15` / `1` |
 | `AUTH_COOKIE_SECURE` | Refresh cookie over HTTPS only; `false` only for local http | `true` |
@@ -111,7 +113,9 @@ app/
     staff/               staff management
     roles/               roles, the permission catalogue and the access rules (ADR-007)
     audit/               append-only trail
+  tools/                 one-off operator tools (move_keys_to_openbao: ADR-008)
 docker/postgres/init/    creates the cms_app role and the cms_test database
+docker/openbao/          OpenBao server config and the API's policy (ADR-008, docs/OPENBAO.md)
 scripts/dev_keys.py      development signing key
 tests/                   PostgreSQL-backed tests (auth, tenancy, licenses, customers, staff, roles, permissions, audit)
 ```

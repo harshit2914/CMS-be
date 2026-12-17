@@ -12,5 +12,6 @@ Numbered in order, never reused. An accepted ADR is superseded by a new one, not
 | [005](005-feeds-envelope.md) | Feeds from ADPI: envelope, enrollment, storage | Proposed |
 | [006](006-license-check-in-and-lease.md) | License check-in and lease | Proposed |
 | [007](007-staff-roles-and-permissions.md) | Staff roles and permissions | Proposed |
+| [008](008-keys-in-openbao.md) | Keys in OpenBao | Proposed |
 
 Related: ADPI-be ADR-001 (on-prem ADPI, SaaS CMS) and ADR-006 (license agent); [threat model](../security/THREAT_MODEL.md).
