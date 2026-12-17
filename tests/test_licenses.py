@@ -76,7 +76,8 @@ def test_valid_until_must_be_in_range(client, auth, customer, days, message):
     assert response.status_code == 422 and message in response.json()["message"]
 
 
-@pytest.mark.parametrize("systems, status", [(["plm", "nope"], 422), (["plm", "PLM"], 422), ([], 422)])
+@pytest.mark.parametrize("systems, status", [(["plm", "nope"], 422), (["plm", "PLM"], 422), ([], 422),
+                                             (["mes"], 422), (["files"], 422)])
 def test_systems_must_be_known_and_listed_once(client, auth, customer, systems, status):
     assert _issue(client, auth, customer["id"], systems=systems).status_code == status
 
@@ -119,7 +120,8 @@ def test_a_license_cannot_be_downloaded_through_another_customer(client, auth, c
 
 def test_options_list_the_limits(client, auth):
     data = client.get("/api/v1/licenses/options", headers=auth).json()["data"]
-    assert data["maxGraceDays"] == 90 and data["maxSeats"] == 10_000 and "plm" in data["systemTypes"]
+    assert data["maxGraceDays"] == 90 and data["maxSeats"] == 10_000
+    assert data["systemTypes"] == ["plm", "erp", "scm", "pim"]  # ADPI's four systems, in its display order
 
 
 def test_unknown_customer_is_404(client, auth):

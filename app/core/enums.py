@@ -82,5 +82,6 @@ class FeedKind(StrEnum):
     MEMORY_SAMPLE = "memory_sample"          # about 1% of Product Memory, Super Admin only
 
 
-# System types a license may list. Same names as ADPI's connected systems (ADPI ADR-006, `systems` claim).
-SYSTEM_TYPES = ("plm", "erp", "pim", "scm", "mes", "wms", "crm", "files")
+# System types a license may list (`systems` claim, ADPI ADR-006). Exactly ADPI's `SystemType` in
+# ADPI-be/app/core/enums.py, in its display order: a license must not name a system ADPI cannot connect.
+SYSTEM_TYPES = ("plm", "erp", "scm", "pim")
